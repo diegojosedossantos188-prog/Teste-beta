@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="pt-MZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MAPUTO AGORA | Tudo Aberto em Tempo Real</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        :root {
+            --primary: #C8102E; /* Vermelho Moçambique */
+            --secondary: #FFD100; /* Amarelo */
+            --accent: #006837; /* Verde */
+            --dark: #1A1A1A;
+            --light: #FFFFFF;
+            --gray: #6C757D;
+            --success: #28A745;
+            --warning: #FFC107;
+            --danger: #DC3545;
+            --shadow: 0 4px 12px rgba(0,0,0,0.1);
+            --radius: 12px;
+        }
+        
+        body {
+            background-color: #f8f9fa;
+            color: #333;
+            line-height: 1.6;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* Layout principal - CORRIGIDO */
+        .app-container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+        }
+        
+        /* Sidebar - COM MAIOR ALTURA */
+        .sidebar {
+            width: 380px;
+            background: white;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        /* Container scrollável dentro da sidebar */
+        .sidebar-scrollable {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, var(--primary), #9a0c23);
+            color: white;
+            flex-shrink: 0;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        
+        .logo-icon {
+            font-size: 2rem;
+            color: var(--secondary);
+        }
+        
+        .logo-text {
+            font-size: 1.5rem;
+            font-weight: 800;
+        }
+        
+        .location-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        /* Categorias em OVAIS - CORRIGIDO (SEM BARRA BRANCA) */
+        .categories {
+            padding: 15px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            flex-shrink: 0;
+            background: white;
+            z-index: 10;
+            transition: all 0.3s ease;
+            max-height: 200px;
+            overflow: hidden;
+        }
+        
+        .categories.hidden {
+            max-height: 0;
+            padding: 0 20px;
+            border-bottom: none;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .show-categories-btn {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            width: 100%;
+            padding: 10px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 0 0 10px 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(200, 16, 46, 0.3);
+            transition: all 0.3s;
+        }
+        
+        .show-categories-btn:hover {
+            background: #9a0c23;
+        }
+        
+        .category-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+        
+        /* BOTÕES OVAIS - COMO PEDIU */
+        .category-btn {
+            padding: 10px 16px;
+            background: #f8f9fa;
+            border: 2px solid #ddd;
+            border-radius: 25px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        
+        .category-btn:hover, .category-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        /* Container de lugares - AGORA COM SCROLL PRÓPRIO */
+        .places-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px 20px 20px;
+            min-height: 0;
+        }
+        
+        /* Cards de lugares - MAIS COMPACTOS */
+        .place-card {
+            background: white;
+            border-radius: var(--radius);
+            padding: 15px;
+            margin-bottom: 12px;
+            box-shadow: var(--shadow);
+            border: 1px solid #eee;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+            position: relative;
+        }
+        
+        .place-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+        
+        .place-card.selected {
+            border: 2px solid var(--primary);
+            background: rgba(200, 16, 46, 0.05);
+        }
+        
+        .place-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        
+        .place-name {
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--dark);
+            flex: 1;
+            margin-right: 10px;
+        }
+        
+        .place-status {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        
+        .status-open {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-closing {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .status-closed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .place-details {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+            font-size: 0.8rem;
+            color: var(--gray);
+        }
+        
+        .place-distance {
+            color: var(--primary);
+            font-weight: 700;
+        }
+        
+        .place-rating {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            color: #FFC107;
+        }
+        
+        .place-price {
+            color: var(--success);
+            font-weight: 600;
+        }
+        
+        .place-phone {
+            color: var(--primary);
+            font-weight: 600;
+            background: rgba(200, 16, 46, 0.1);
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+        }
+        
+        .place-closing {
+            color: var(--warning);
+            font-weight: 600;
+            font-size: 0.75rem;
+        }
+        
+        .place-description {
+            font-size: 0.8rem;
+            color: var(--gray);
+            margin: 8px 0;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .place-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        
+        .action-btn {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: background 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        
+        .action-navigate {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .action-call {
+            background: #f8f9fa;
+            color: var(--dark);
+            border: 1px solid #ddd;
+        }
+        
+        /* Badge de categoria */
+        .category-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: var(--primary);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.65rem;
+            font-weight: 600;
+        }
+        
+        /* Mapa - CORRIGIDO */
+        .map-container {
+            flex: 1;
+            position: relative;
+            height: 100vh;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* Controles do mapa - REORGANIZADOS */
+        .map-controls {
+            position: absolute;
+            bottom: 140px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+        
+        .control-btn {
+            width: 50px;
+            height: 50px;
+            background: white;
+            border-radius: 50%;
+            border: none;
+            box-shadow: var(--shadow);
+            font-size: 1.2rem;
+            color: var(--primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+        
+        .control-btn:hover {
+            background: var(--primary);
+            color: white;
+            transform: scale(1.1);
+        }
+        
+        /* Barra de busca - POSIÇÃO CORRIGIDA */
+        .search-bar {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 500px;
+            max-width: 70%;
+            z-index: 1000;
+        }
+        
+        .search-container {
+            display: flex;
+            background: white;
+            border-radius: 30px;
+            padding: 5px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+        
+        .search-container input {
+            flex: 1;
+            border: none;
+            padding: 12px 15px;
+            font-size: 0.95rem;
+            outline: none;
+            border-radius: 30px;
+        }
+        
+        .search-container button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 30px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        /* Barra inferior - MAIS ALTA PARA NÃO TAPAR */
+        .bottom-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 85%;
+            max-width: 700px;
+            background: white;
+            border-radius: var(--radius);
+            padding: 12px 20px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.15);
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .user-subscription {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .subscription-badge {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        .subscription-expiry {
+            font-size: 0.85rem;
+            color: var(--gray);
+        }
+        
+        .upgrade-btn {
+            background: linear-gradient(135deg, var(--secondary), #ffaa00);
+            color: #333;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.3s;
+            font-size: 0.9rem;
+        }
+        
+        .upgrade-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        /* Relógio em tempo real - NOVO LOCAL */
+        .current-time {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            background: white;
+            padding: 8px 15px;
+            border-radius: 30px;
+            box-shadow: var(--shadow);
+            font-weight: 600;
+            color: var(--primary);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        
+        /* Marcadores personalizados */
+        .map-marker {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1rem;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+            border: 2px solid white;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+        
+        .map-marker:hover {
+            transform: scale(1.2);
+        }
+        
+        /* Cores para cada categoria */
+        .marker-restaurant { background: #E74C3C; }
+        .marker-fastfood { background: #FF6B6B; }
+        .marker-hospital { background: #3498DB; }
+        .marker-pharmacy { background: #2ECC71; }
+        .marker-mechanic { background: #F39C12; }
+        .marker-supermarket { background: #9B59B6; }
+        .marker-delivery { background: #1ABC9C; }
+        .marker-bar { background: #E67E22; }
+        .marker-party { background: #9B59B6; }
+        .marker-carwash { background: #34495E; }
+        .marker-barber { background: #8E44AD; }
+        .marker-gas { background: #D35400; }
+        .marker-spa { background: #16A085; }
+        
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative;
+            animation: modalSlide 0.3s ease-out;
+        }
+        
+        @keyframes modalSlide {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--gray);
+        }
+        
+        /* Responsividade */
+        @media (max-width: 1200px) {
+            .sidebar {
+                width: 350px;
+            }
+        }
+        
+        @media (max-width: 992px) {
+            .app-container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: 45vh;
+            }
+            
+            .search-bar {
+                width: 90%;
+                top: 15px;
+            }
+            
+            .current-time {
+                top: 70px;
+                right: 15px;
+            }
+            
+            .map-controls {
+                bottom: 130px;
+                right: 15px;
+            }
+            
+            .bottom-bar {
+                padding: 10px 15px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .category-filters {
+                max-height: 100px;
+            }
+            
+            .category-btn {
+                padding: 8px 12px;
+                font-size: 0.75rem;
+            }
+            
+            .search-container button span {
+                display: none;
+            }
+            
+            .search-container button {
+                padding: 0 15px;
+            }
+            
+            .bottom-bar {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+            
+            .place-actions {
+                flex-direction: column;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .category-btn {
+                padding: 6px 10px;
+                font-size: 0.7rem;
+            }
+            
+            .category-btn i {
+                font-size: 0.9rem;
+            }
+            
+            .search-bar {
+                width: 95%;
+            }
+        }
+        
+        /* Animações */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        /* Estilos para números de telefone */
+        .phone-number {
+            font-family: monospace;
+            font-size: 1rem;
+            font-weight: bold;
+            color: var(--primary);
+            background: rgba(200, 16, 46, 0.1);
+            padding: 6px 10px;
+            border-radius: 8px;
+            margin: 8px 0;
+            display: inline-block;
+        }
+        
+        /* Festa/Evento especial */
+        .event-tag {
+            background: linear-gradient(135deg, #9B59B6, #8E44AD);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-left: 5px;
+        }
+        
+        /* Bar especial */
+        .bar-tag {
+            background: linear-gradient(135deg, #E67E22, #D35400);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-left: 5px;
+        }
+        
+        /* Scrollbar personalizada */
+        .sidebar-scrollable::-webkit-scrollbar,
+        .places-container::-webkit-scrollbar,
+        .category-filters::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .sidebar-scrollable::-webkit-scrollbar-track,
+        .places-container::-webkit-scrollbar-track,
+        .category-filters::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+        
+        .sidebar-scrollable::-webkit-scrollbar-thumb,
+        .places-container::-webkit-scrollbar-thumb,
+        .category-filters::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 3px;
+        }
+        
+        .sidebar-scrollable::-webkit-scrollbar-thumb:hover,
+        .places-container::-webkit-scrollbar-thumb:hover,
+        .category-filters::-webkit-scrollbar-thumb:hover {
+            background: #9a0c23;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-scrollable">
+                <div class="sidebar-header">
+                    <div class="logo">
+                        <div class="logo-icon">
+                            <i class="fas fa-map-marked-alt"></i>
+                        </div>
+                        <div>
+                            <div class="logo-text">MAPUTO AGORA</div>
+                            <div style="font-size: 0.8rem; opacity: 0.9;">Tudo aberto em tempo real</div>
+                        </div>
+                    </div>
+                    <div class="location-info">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <span id="current-location">Maputo, Moçambique</span>
+                    </div>
+                </div>
+                
+                <!-- Botão para mostrar categorias (aparece quando ocultas) -->
+                <button id="show-categories-btn" class="show-categories-btn">
+                    <i class="fas fa-chevron-down"></i> Mostrar Categorias
+                </button>
+                
+                <!-- Categorias em OVAIS - CORRIGIDO (SEM BARRA BRANCA) -->
+                <div class="categories" id="categories-section">
+                    <h3 style="margin-bottom: 10px; color: var(--dark); font-size: 1.1rem;">O que procura?</h3>
+                    <div class="category-filters" id="category-filters">
+                        <button class="category-btn active" data-category="all">
+                            <i class="fas fa-globe-africa"></i> Tudo
+                        </button>
+                        <button class="category-btn" data-category="restaurant">
+                            <i class="fas fa-utensils"></i> Restaurantes
+                        </button>
+                        <button class="category-btn" data-category="fastfood">
+                            <i class="fas fa-hamburger"></i> Fast Food
+                        </button>
+                        <button class="category-btn" data-category="bar">
+                            <i class="fas fa-beer"></i> Bares
+                        </button>
+                        <button class="category-btn" data-category="party">
+                            <i class="fas fa-glass-cheers"></i> Festas
+                        </button>
+                        <button class="category-btn" data-category="hospital">
+                            <i class="fas fa-hospital"></i> Hospitais
+                        </button>
+                        <button class="category-btn" data-category="pharmacy">
+                            <i class="fas fa-prescription-bottle"></i> Farmácias
+                        </button>
+                        <button class="category-btn" data-category="supermarket">
+                            <i class="fas fa-shopping-cart"></i> Supermercados
+                        </button>
+                        <button class="category-btn" data-category="gas">
+                            <i class="fas fa-gas-pump"></i> Postos Gasolina
+                        </button>
+                        <button class="category-btn" data-category="carwash">
+                            <i class="fas fa-car"></i> Car Wash
+                        </button>
+                        <button class="category-btn" data-category="barber">
+                            <i class="fas fa-cut"></i> Barbeiros
+                        </button>
+                        <button class="category-btn" data-category="spa">
+                            <i class="fas fa-spa"></i> SPA/Beleza
+                        </button>
+                        <button class="category-btn" data-category="mechanic">
+                            <i class="fas fa-tools"></i> Mecânicos
+                        </button>
+                        <button class="category-btn" data-category="delivery">
+                            <i class="fas fa-motorcycle"></i> Deliveries
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Lista de lugares - AGORA COM SCROLL SEPARADO -->
+                <div class="places-container" id="places-container">
+                    <!-- Lugares serão carregados aqui -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Mapa -->
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <!-- Relógio em tempo real -->
+            <div class="current-time">
+                <i class="fas fa-clock"></i>
+                <span id="real-time-clock">--:--:--</span>
+            </div>
+            
+            <!-- Barra de busca -->
+            <div class="search-bar">
+                <div class="search-container">
+                    <input type="text" id="search-input" placeholder="Buscar restaurante, bar, festa...">
+                    <button onclick="searchPlaces()">
+                        <i class="fas fa-search"></i> <span>Buscar</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Controles do mapa -->
+            <div class="map-controls">
+                <button class="control-btn" onclick="locateUser()" title="Minha localização">
+                    <i class="fas fa-location-crosshairs"></i>
+                </button>
+                <button class="control-btn" onclick="toggleTraffic()" title="Tráfego">
+                    <i class="fas fa-car"></i>
+                </button>
+                <button class="control-btn" onclick="filterOpenNow()" title="Abertos agora">
+                    <i class="fas fa-clock"></i>
+                </button>
+            </div>
+            
+            <!-- Barra inferior -->
+            <div class="bottom-bar">
+                <div class="user-subscription">
+                    <div class="subscription-badge">
+                        <i class="fas fa-crown"></i> PREMIUM
+                    </div>
+                    <div class="subscription-expiry">
+                        Expira em: <span id="expiry-date">15 Nov 2023</span>
+                    </div>
+                </div>
+                <button class="upgrade-btn" onclick="openSubscriptionModal()">
+                    <i class="fas fa-rocket"></i> UPGRADE ASSINATURA
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Detalhes -->
+    <div id="placeDetailModal" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal('placeDetailModal')">&times;</button>
+            <div id="place-detail-content">
+                <!-- Conteúdo dinâmico -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // FUNÇÃO PARA HORÁRIO EM TEMPO REAL
+        function updateRealTimeClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('pt-MZ', { 
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('real-time-clock').textContent = timeString;
+        }
+        setInterval(updateRealTimeClock, 1000);
+        updateRealTimeClock();
+        
+        // DADOS COMPLETOS COM BARES E FESTAS
+        const placesData = [
+            // ============ RESTAURANTES ============
+            { id: 1, name: "Café Continental", type: "restaurant", lat: -25.9685, lng: 32.5695, 
+              open: true, closingTime: "23:00", rating: 4.5, distance: "0.8 km", 
+              priceRange: "$$", phone: "+258 84 123 4567", address: "Av. Julius Nyerere 1823",
+              description: "Comida portuguesa e moçambicana. Ambiente familiar." },
+            
+            { id: 2, name: "7ª Geração", type: "restaurant", lat: -25.9655, lng: 32.5755,
+              open: true, closingTime: "00:00", rating: 4.7, distance: "0.5 km",
+              priceRange: "$$", phone: "+258 84 345 6789", address: "Rua da Sé 45",
+              description: "Frutos do mar frescos e grelhados." },
+            
+            // ============ FAST FOODS ============
+            { id: 3, name: "KFC Maputo", type: "fastfood", lat: -25.9705, lng: 32.5745,
+              open: true, closingTime: "22:00", rating: 4.3, distance: "1.0 km",
+              priceRange: "$$", phone: "+258 84 111 2222", address: "Av. 24 de Julho 150",
+              description: "Frango frito, hambúrgueres. Drive-thru disponível." },
+            
+            { id: 4, name: "Mr. Food", type: "fastfood", lat: -25.9665, lng: 32.5715,
+              open: true, closingTime: "21:30", rating: 4.1, distance: "0.7 km",
+              priceRange: "$", phone: "+258 84 222 3333", address: "Baixa de Maputo",
+              description: "Hambúrgueres, batatas fritas, refrigerantes." },
+            
+            // ============ BARES (NOVO) ============
+            { id: 5, name: "Bar Dolce Vita", type: "bar", lat: -25.9695, lng: 32.5745,
+              open: true, closingTime: "02:00", rating: 4.6, distance: "1.0 km",
+              priceRange: "$$$", phone: "+258 84 789 0123", address: "Av. Julius Nyerere 2000",
+              description: "Cocktails e música ao vivo. Happy hour: 17h-19h." },
+            
+            { id: 6, name: "Ponto de Encontro", type: "bar", lat: -25.9675, lng: 32.5735,
+              open: true, closingTime: "01:00", rating: 4.4, distance: "0.9 km",
+              priceRange: "$$", phone: "+258 84 456 7890", address: "Baixa de Maputo",
+              description: "Bar descontraído com cervejas artesanais." },
+            
+            { id: 7, name: "Sky Bar Polana", type: "bar", lat: -25.9745, lng: 32.5845,
+              open: true, closingTime: "00:00", rating: 4.8, distance: "2.5 km",
+              priceRange: "$$$$", phone: "+258 84 555 6666", address: "Polana Hotel",
+              description: "Vista panorâmica da cidade. Cocktails premium." },
+            
+            // ============ FESTAS/EVENTOS (NOVO) ============
+            { id: 8, name: "Festa da Independência", type: "party", lat: -25.9680, lng: 32.5720,
+              open: true, closingTime: "06:00", rating: 4.9, distance: "0.8 km",
+              priceRange: "$$$", phone: "+258 84 777 8888", address: "Praça da Independência",
+              description: "Festa nacional com música ao vivo e comida tradicional." },
+            
+            { id: 9, name: "Noite de Samba", type: "party", lat: -25.9700, lng: 32.5760,
+              open: true, closingTime: "04:00", rating: 4.7, distance: "1.2 km",
+              priceRange: "$$", phone: "+258 84 888 9999", address: "Casa de Cultura",
+              description: "Noite de samba com banda ao vivo. Entrada: 500 MT." },
+            
+            { id: 10, name: "Techno Night", type: "party", lat: -25.9720, lng: 32.5800,
+              open: true, closingTime: "05:00", rating: 4.8, distance: "1.8 km",
+              priceRange: "$$$", phone: "+258 84 999 0000", address: "Discoteca XYZ",
+              description: "Festa techno com DJs internacionais. Open bar disponível." },
+            
+            // ============ HOSPITAIS ============
+            { id: 11, name: "Hospital Central", type: "hospital", lat: -25.9605, lng: 32.5805,
+              open: true, closingTime: "24h", rating: 3.8, distance: "2.1 km",
+              priceRange: "SNS", phone: "+258 21 430 000", address: "Av. Agostinho Neto",
+              description: "Hospital público de referência. Emergências 24h." },
+            
+            // ============ FARMÁCIAS ============
+            { id: 12, name: "Farmácia Popular", type: "pharmacy", lat: -25.9685, lng: 32.5735,
+              open: true, closingTime: "22:00", rating: 4.0, distance: "0.9 km",
+              priceRange: "$", phone: "+258 84 456 1111", address: "Av. 25 de Setembro 345",
+              description: "Farmácia 24h com entrega em domicílio." },
+            
+            // ============ SUPERMERCADOS ============
+            { id: 13, name: "Shoprite Maputo", type: "supermarket", lat: -25.9655, lng: 32.5705,
+              open: true, closingTime: "21:00", rating: 4.1, distance: "0.7 km",
+              priceRange: "$$", phone: "+258 21 300 500", address: "Shopping Maputo",
+              description: "Supermercado com produtos locais e importados." },
+            
+            // ============ POSTOS GASOLINA ============
+            { id: 14, name: "Galp Maputo", type: "gas", lat: -25.9625, lng: 32.5765,
+              open: true, closingTime: "24h", rating: 4.2, distance: "1.5 km",
+              priceRange: "$$", phone: "+258 84 111 2222", address: "Av. Eduardo Mondlane",
+              description: "Posto Galp 24h. Lavagem de carro disponível." },
+            
+            // ============ CAR WASH ============
+            { id: 15, name: "Lava Jato Express", type: "carwash", lat: -25.9635, lng: 32.5745,
+              open: true, closingTime: "20:00", rating: 4.5, distance: "1.3 km",
+              priceRange: "$$", phone: "+258 84 222 3333", address: "Baixa de Maputo",
+              description: "Lavagem rápida em 15 minutos. Aspiração incluída." },
+            
+            // ============ BARBEIROS ============
+            { id: 16, name: "Barbearia Moderna", type: "barber", lat: -25.9675, lng: 32.5705,
+              open: true, closingTime: "20:00", rating: 4.8, distance: "0.6 km",
+              priceRange: "$$", phone: "+258 84 333 4444", address: "Baixa de Maputo",
+              description: "Cortes modernos, barba, tratamento facial." },
+            
+            // ============ SPA ============
+            { id: 17, name: "SPA Relax Total", type: "spa", lat: -25.9740, lng: 32.5830,
+              open: true, closingTime: "21:00", rating: 4.9, distance: "2.7 km",
+              priceRange: "$$$$", phone: "+258 84 444 5555", address: "Polana",
+              description: "Massagens, tratamentos faciais, day SPA." },
+            
+            // ============ MECÂNICOS ============
+            { id: 18, name: "Auto Serviço Maputo", type: "mechanic", lat: -25.9555, lng: 32.5655,
+              open: true, closingTime: "19:00", rating: 4.3, distance: "2.5 km",
+              priceRange: "$$", phone: "+258 84 555 6666", address: "Estrada Nacional Nº1",
+              description: "Mecânica geral e eletrónica automóvel." },
+            
+            // ============ DELIVERIES ============
+            { id: 19, name: "Mimo's Delivery", type: "delivery", lat: -25.9670, lng: 32.5725,
+              open: true, closingTime: "23:00", rating: 4.8, distance: "0.8 km",
+              priceRange: "$", phone: "+258 84 666 7777", address: "Baixa de Maputo",
+              description: "Entrega de comida de +50 restaurantes." }
+        ];
+        
+        // Estado da aplicação
+        const appState = {
+            map: null,
+            userLocation: [-25.9689, 32.5692],
+            markers: [],
+            selectedCategory: 'all',
+            selectedPlace: null,
+            userSubscription: 'premium',
+            subscriptionExpiry: '2023-11-15',
+            trafficLayer: null,
+            showTraffic: false,
+            categoriesHidden: false
+        };
+        
+        // VERIFICAR SE ESTÁ ABERTO EM TEMPO REAL
+        function checkIfOpen(closingTime) {
+            const now = new Date();
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            
+            if (closingTime === '24h') return true;
+            
+            const [closeHour, closeMinute] = closingTime.split(':').map(Number);
+            
+            if (currentHour < closeHour) {
+                return true;
+            } else if (currentHour === closeHour) {
+                return currentMinute < closeMinute;
+            }
+            return false;
+        }
+        
+        // CONFIGURAR OCULTAÇÃO DAS CATEGORIAS NO SCROLL
+        function setupCategoryHideOnScroll() {
+            const categoriesElement = document.getElementById('categories-section');
+            const showCategoriesBtn = document.getElementById('show-categories-btn');
+            const placesContainer = document.getElementById('places-container');
+            let lastScrollTop = 0;
+            
+            // Função para mostrar categorias
+            function showCategories() {
+                categoriesElement.classList.remove('hidden');
+                showCategoriesBtn.style.display = 'none';
+                appState.categoriesHidden = false;
+                
+                // Scroll para o topo das categorias
+                setTimeout(() => {
+                    placesContainer.scrollTo({
+                        top: 0,
+                        behavior: 'smooth'
+                    });
+                }, 100);
+            }
+            
+            // Função para ocultar categorias
+            function hideCategories() {
+                categoriesElement.classList.add('hidden');
+                showCategoriesBtn.style.display = 'flex';
+                appState.categoriesHidden = true;
+            }
+            
+            // Controle de scroll
+            placesContainer.addEventListener('scroll', function() {
+                const scrollTop = placesContainer.scrollTop;
+                
+                // Ocultar ao descer
+                if (scrollTop > lastScrollTop && scrollTop > 50 && !appState.categoriesHidden) {
+                    hideCategories();
+                } 
+                // Mostrar ao subir (só se estiver perto do topo)
+                else if (scrollTop < lastScrollTop && scrollTop < 30 && appState.categoriesHidden) {
+                    showCategories();
+                }
+                
+                lastScrollTop = scrollTop;
+            });
+            
+            // Botão para mostrar categorias
+            showCategoriesBtn.addEventListener('click', showCategories);
+            
+            // Ocultar categorias ao clicar em uma categoria (exceto "Tudo")
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // Pequeno delay para garantir que a lista seja carregada
+                    setTimeout(() => {
+                        if (!appState.categoriesHidden && this.dataset.category !== 'all') {
+                            hideCategories();
+                        }
+                    }, 100);
+                });
+            });
+        }
+        
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            loadPlaces();
+            setupEventListeners();
+            setupCategoryHideOnScroll();
+            simulateUserLocation();
+            
+            // Garantir que o Café Continental seja visível
+            setTimeout(() => {
+                const firstPlace = document.querySelector('.place-card');
+                if (firstPlace) {
+                    firstPlace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }, 500);
+        });
+        
+        // Inicializar mapa
+        function initMap() {
+            appState.map = L.map('map').setView([-25.9689, 32.5692], 14);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 18
+            }).addTo(appState.map);
+            
+            appState.trafficLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                opacity: 0.3
+            });
+            
+            // Marcador do usuário
+            const userIcon = L.divIcon({
+                html: '<div style="background: var(--primary); width: 30px; height: 30px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.3);" class="pulse"></div>',
+                className: 'user-location-marker',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+            
+            L.marker(appState.userLocation, { icon: userIcon })
+                .addTo(appState.map)
+                .bindPopup('<b>Sua localização</b><br>Maputo, Moçambique');
+        }
+        
+        // Carregar lugares
+        function loadPlaces() {
+            const container = document.getElementById('places-container');
+            container.innerHTML = '';
+            
+            let filteredPlaces = placesData;
+            if (appState.selectedCategory !== 'all') {
+                filteredPlaces = placesData.filter(place => place.type === appState.selectedCategory);
+            }
+            
+            // Atualizar status em tempo real
+            filteredPlaces.forEach(place => {
+                place.open = checkIfOpen(place.closingTime);
+            });
+            
+            // Limpar marcadores antigos
+            appState.markers.forEach(marker => appState.map.removeLayer(marker));
+            appState.markers = [];
+            
+            // Adicionar lugares
+            filteredPlaces.forEach(place => {
+                const placeCard = createPlaceCard(place);
+                container.appendChild(placeCard);
+                addMapMarker(place);
+            });
+            
+            // Se não houver lugares, mostrar mensagem
+            if (filteredPlaces.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: var(--gray);">
+                        <i class="fas fa-search" style="font-size: 2rem; margin-bottom: 15px; display: block;"></i>
+                        Nenhum estabelecimento encontrado nesta categoria
+                    </div>
+                `;
+            }
+        }
+        
+        // Criar card de lugar
+        function createPlaceCard(place) {
+            const card = document.createElement('div');
+            card.className = 'place-card';
+            card.dataset.id = place.id;
+            
+            const icons = {
+                restaurant: 'fa-utensils',
+                fastfood: 'fa-hamburger',
+                hospital: 'fa-hospital',
+                pharmacy: 'fa-prescription-bottle',
+                mechanic: 'fa-tools',
+                supermarket: 'fa-shopping-cart',
+                delivery: 'fa-motorcycle',
+                bar: 'fa-beer',
+                party: 'fa-glass-cheers',
+                carwash: 'fa-car',
+                barber: 'fa-cut',
+                gas: 'fa-gas-pump',
+                spa: 'fa-spa'
+            };
+            
+            const categoryNames = {
+                restaurant: 'Restaurante',
+                fastfood: 'Fast Food',
+                hospital: 'Hospital',
+                pharmacy: 'Farmácia',
+                mechanic: 'Mecânico',
+                supermarket: 'Supermercado',
+                delivery: 'Delivery',
+                bar: 'Bar',
+                party: 'Festa/Evento',
+                carwash: 'Car Wash',
+                barber: 'Barbeiro',
+                gas: 'Posto Gasolina',
+                spa: 'SPA/Beleza'
+            };
+            
+            // Verificar status
+            const isOpen = place.open;
+            let statusClass, statusText;
+            
+            if (isOpen) {
+                if (place.closingTime === '24h') {
+                    statusClass = 'status-open';
+                    statusText = '24h';
+                } else {
+                    statusClass = 'status-open';
+                    statusText = `Até ${place.closingTime}`;
+                }
+            } else {
+                statusClass = 'status-closed';
+                statusText = 'Fechado';
+            }
+            
+            // Tags especiais para bares e festas
+            let specialTag = '';
+            if (place.type === 'bar') {
+                specialTag = '<span class="bar-tag">BAR</span>';
+            } else if (place.type === 'party') {
+                specialTag = '<span class="event-tag">FESTA HOJE</span>';
+            }
+            
+            card.innerHTML = `
+                <div class="category-badge">${categoryNames[place.type]}</div>
+                <div class="place-header">
+                    <div class="place-name">
+                        <i class="fas ${icons[place.type]}"></i> ${place.name} ${specialTag}
+                    </div>
+                    <div class="place-status ${statusClass}">${statusText}</div>
+                </div>
+                <div class="place-details">
+                    <span class="place-distance"><i class="fas fa-walking"></i> ${place.distance}</span>
+                    <span class="place-rating">
+                        <i class="fas fa-star"></i> ${place.rating}
+                    </span>
+                    <span class="place-price">${place.priceRange}</span>
+                    ${isOpen && place.closingTime !== '24h' ? 
+                      `<span class="place-closing"><i class="fas fa-clock"></i> Fecha ${place.closingTime}</span>` : ''}
+                </div>
+                <div class="place-description">
+                    ${place.description}
+                </div>
+                <div class="place-phone">
+                    <i class="fas fa-phone"></i> ${place.phone.replace('+258 ', '')}
+                </div>
+                <div class="place-actions">
+                    <button class="action-btn action-navigate" onclick="navigateToPlace(${place.id})">
+                        <i class="fas fa-directions"></i> Como Chegar
+                    </button>
+                    <button class="action-btn action-call" onclick="callPlace('${place.phone}')">
+                        <i class="fas fa-phone"></i> Ligar
+                    </button>
+                </div>
+            `;
+            
+            card.addEventListener('click', function(e) {
+                if (!e.target.closest('.action-btn')) {
+                    selectPlace(place.id);
+                }
+            });
+            
+            return card;
+        }
+        
+        // Adicionar marcador no mapa
+        function addMapMarker(place) {
+            const markerColors = {
+                restaurant: 'marker-restaurant',
+                fastfood: 'marker-fastfood',
+                hospital: 'marker-hospital',
+                pharmacy: 'marker-pharmacy',
+                mechanic: 'marker-mechanic',
+                supermarket: 'marker-supermarket',
+                delivery: 'marker-delivery',
+                bar: 'marker-bar',
+                party: 'marker-party',
+                carwash: 'marker-carwash',
+                barber: 'marker-barber',
+                gas: 'marker-gas',
+                spa: 'marker-spa'
+            };
+            
+            const icons = {
+                restaurant: 'fa-utensils',
+                fastfood: 'fa-hamburger',
+                hospital: 'fa-hospital',
+                pharmacy: 'fa-prescription-bottle',
+                mechanic: 'fa-tools',
+                supermarket: 'fa-shopping-cart',
+                delivery: 'fa-motorcycle',
+                bar: 'fa-beer',
+                party: 'fa-glass-cheers',
+                carwash: 'fa-car',
+                barber: 'fa-cut',
+                gas: 'fa-gas-pump',
+                spa: 'fa-spa'
+            };
+            
+            const icon = L.divIcon({
+                html: `<div class="map-marker ${markerColors[place.type]}">
+                    <i class="fas ${icons[place.type]}"></i>
+                </div>`,
+                className: 'custom-marker',
+                iconSize: [35, 35],
+                iconAnchor: [17.5, 35]
+            });
+            
+            const popupContent = `
+                <div style="max-width: 250px; padding: 10px;">
+                    <div style="font-size: 1.1rem; font-weight: bold; color: var(--primary); margin-bottom: 5px;">
+                        ${place.name}
+                    </div>
+                    <div style="color: var(--gray); margin-bottom: 8px; font-size: 0.85rem;">
+                        ${categoryNames[place.type]}
+                    </div>
+                    <div style="margin-bottom: 6px; font-size: 0.85rem;">
+                        <i class="fas fa-map-marker-alt" style="color: var(--primary); margin-right: 5px;"></i>
+                        ${place.address}
+                    </div>
+                    <div style="margin-bottom: 6px; font-size: 0.85rem;">
+                        <i class="fas fa-phone" style="color: var(--primary); margin-right: 5px;"></i>
+                        ${place.phone}
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <i class="fas fa-clock" style="color: ${place.open ? 'var(--success)' : 'var(--danger)'}; margin-right: 5px;"></i>
+                        <span style="color: ${place.open ? 'var(--success)' : 'var(--danger)'}; font-weight: bold; font-size: 0.85rem;">
+                            ${place.open ? 'ABERTO' : 'FECHADO'} - ${place.closingTime}
+                        </span>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button onclick="window.navigateToPlace(${place.id})" style="flex: 1; background: var(--primary); color: white; border: none; padding: 6px; border-radius: 6px; font-size: 0.8rem; cursor: pointer;">
+                            <i class="fas fa-directions"></i> Rota
+                        </button>
+                        <button onclick="window.callPlace('${place.phone}')" style="flex: 1; background: #f8f9fa; color: var(--dark); border: 1px solid #ddd; padding: 6px; border-radius: 6px; font-size: 0.8rem; cursor: pointer;">
+                            <i class="fas fa-phone"></i> Ligar
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            const marker = L.marker([place.lat, place.lng], { icon })
+                .addTo(appState.map)
+                .bindPopup(popupContent, {
+                    maxWidth: 280,
+                    minWidth: 250
+                });
+            
+            marker.placeId = place.id;
+            marker.on('click', function() {
+                selectPlace(place.id);
+            });
+            
+            appState.markers.push(marker);
+        }
+        
+        // Selecionar lugar
+        function selectPlace(placeId) {
+            const place = placesData.find(p => p.id === placeId);
+            if (!place) return;
+            
+            appState.selectedPlace = place;
+            
+            // Atualizar seleção visual
+            document.querySelectorAll('.place-card').forEach(card => {
+                card.classList.remove('selected');
+                if (parseInt(card.dataset.id) === placeId) {
+                    card.classList.add('selected');
+                    
+                    // Scroll suave para o card selecionado
+                    setTimeout(() => {
+                        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 100);
+                }
+            });
+            
+            // Centralizar no mapa
+            appState.map.setView([place.lat, place.lng], 16);
+            
+            // Abrir popup
+            const marker = appState.markers.find(m => m.placeId === placeId);
+            if (marker) marker.openPopup();
+            
+            // Mostrar detalhes
+            showPlaceDetails(place);
+        }
+        
+        // Mostrar detalhes
+        function showPlaceDetails(place) {
+            const modal = document.getElementById('placeDetailModal');
+            const content = document.getElementById('place-detail-content');
+            
+            const categoryNames = {
+                restaurant: 'Restaurante',
+                fastfood: 'Fast Food',
+                hospital: 'Hospital',
+                pharmacy: 'Farmácia',
+                mechanic: 'Mecânico',
+                supermarket: 'Supermercado',
+                delivery: 'Delivery',
+                bar: 'Bar',
+                party: 'Festa/Evento',
+                carwash: 'Car Wash',
+                barber: 'Barbeiro',
+                gas: 'Posto de Gasolina',
+                spa: 'SPA/Beleza'
+            };
+            
+            const icons = {
+                restaurant: 'fa-utensils',
+                fastfood: 'fa-hamburger',
+                hospital: 'fa-hospital',
+                pharmacy: 'fa-prescription-bottle',
+                mechanic: 'fa-tools',
+                supermarket: 'fa-shopping-cart',
+                delivery: 'fa-motorcycle',
+                bar: 'fa-beer',
+                party: 'fa-glass-cheers',
+                carwash: 'fa-car',
+                barber: 'fa-cut',
+                gas: 'fa-gas-pump',
+                spa: 'fa-spa'
+            };
+            
+            // Comissão baseada no tipo
+            let commissionRate = 0;
+            let commissionText = '';
+            
+            if (place.type === 'restaurant' || place.type === 'fastfood') {
+                commissionRate = 0.10;
+                commissionText = '10% de comissão';
+            } else if (place.type === 'bar' || place.type === 'party') {
+                commissionRate = 0.15;
+                commissionText = '15% de comissão';
+            } else if (place.type === 'spa' || place.type === 'barber') {
+                commissionRate = 0.15;
+                commissionText = '15% de comissão';
+            } else if (place.type === 'carwash') {
+                commissionRate = 0.10;
+                commissionText = '10% de comissão';
+            }
+            
+            content.innerHTML = `
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <div style="width: 60px; height: 60px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; color: white; font-size: 1.5rem;">
+                        <i class="fas ${icons[place.type]}"></i>
+                    </div>
+                    <h2 style="color: var(--primary); margin-bottom: 5px; font-size: 1.3rem;">${place.name}</h2>
+                    <div style="color: var(--gray); font-size: 1rem;">${categoryNames[place.type]}</div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px;">
+                    <div style="background: #f8f9fa; padding: 12px; border-radius: var(--radius);">
+                        <div style="font-weight: 600; color: var(--gray); font-size: 0.85rem;">Status</div>
+                        <div style="font-weight: 700; color: ${place.open ? 'var(--success)' : 'var(--danger)'}; font-size: 1rem;">
+                            ${place.open ? 'ABERTO AGORA' : 'FECHADO'}
+                        </div>
+                    </div>
+                    <div style="background: #f8f9fa; padding: 12px; border-radius: var(--radius);">
+                        <div style="font-weight: 600; color: var(--gray); font-size: 0.85rem;">Horário</div>
+                        <div style="font-weight: 700; font-size: 1rem;">${place.closingTime}</div>
+                    </div>
+                    <div style="background: #f8f9fa; padding: 12px; border-radius: var(--radius);">
+                        <div style="font-weight: 600; color: var(--gray); font-size: 0.85rem;">Distância</div>
+                        <div style="font-weight: 700; font-size: 1rem;">${place.distance}</div>
+                    </div>
+                    <div style="background: #f8f9fa; padding: 12px; border-radius: var(--radius);">
+                        <div style="font-weight: 600; color: var(--gray); font-size: 0.85rem;">Avaliação</div>
+                        <div style="font-weight: 700; color: #FFC107; font-size: 1rem;">
+                            <i class="fas fa-star"></i> ${place.rating}/5.0
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="margin-bottom: 20px; background: #f8f9fa; padding: 15px; border-radius: var(--radius);">
+                    <h4 style="color: var(--dark); margin-bottom: 12px; font-size: 1rem;">
+                        <i class="fas fa-info-circle" style="color: var(--primary); margin-right: 8px;"></i>
+                        Informações
+                    </h4>
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <div style="width: 35px; height: 35px; background: rgba(200, 16, 46, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                                <i class="fas fa-map-marker-alt" style="color: var(--primary); font-size: 0.9rem;"></i>
+                            </div>
+                            <div>
+                                <div style="font-weight: 600; color: var(--gray); font-size: 0.85rem;">Endereço</div>
+                                <div style="font-weight: 500; font-size: 0.9rem;">${place.address}</div>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <div style="width: 35px; height: 35px; background: rgba(200, 16, 46, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                                <i class="fas fa-phone" style="color: var(--primary); font-size: 0.9rem;"></i>
+                            </div>
+                            <div>
+                                <div style="font-weight: 600; color: var(--gray); font-size: 0.85rem;">Telefone</div>
+                                <div class="phone-number" style="font-size: 0.9rem;">${place.phone}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <h4 style="color: var(--dark); margin-bottom: 8px; font-size: 1rem;">
+                        <i class="fas fa-align-left" style="color: var(--primary); margin-right: 8px;"></i>
+                        Descrição
+                    </h4>
+                    <p style="line-height: 1.5; font-size: 0.9rem;">${place.description}</p>
+                </div>
+                
+                <div class="place-actions">
+                    <button class="action-btn action-navigate" style="flex: 2;" onclick="navigateToPlace(${place.id})">
+                        <i class="fas fa-directions"></i> Ver Rota
+                    </button>
+                    <button class="action-btn action-call" onclick="callPlace('${place.phone}')">
+                        <i class="fas fa-phone"></i> Ligar
+                    </button>
+                </div>
+                
+                ${commissionRate > 0 ? `
+                <div style="margin-top: 15px; padding: 12px; background: rgba(0, 104, 55, 0.1); border-radius: var(--radius); border-left: 4px solid var(--accent);">
+                    <div style="font-weight: 700; color: var(--accent); margin-bottom: 5px;">
+                        <i class="fas fa-money-bill-wave"></i> Ganhe Dinheiro com Este Estabelecimento
+                    </div>
+                    <div style="font-size: 0.85rem; color: var(--gray);">
+                        Cada reserva/agendamento gera <strong>${commissionText}</strong> para você!
+                    </div>
+                </div>
+                
+                <button class="action-btn" style="width: 100%; margin-top: 15px; background: var(--accent); color: white;" onclick="bookService(${place.id}, '${place.type}')">
+                    <i class="fas fa-calendar-check"></i> Reservar/Agendar (Ganhe ${commissionRate * 100}%)
+                </button>
+                ` : ''}
+            `;
+            
+            modal.style.display = 'flex';
+        }
+        
+        // Configurar event listeners
+        function setupEventListeners() {
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    appState.selectedCategory = this.dataset.category;
+                    loadPlaces();
+                });
+            });
+            
+            document.getElementById('search-input').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') searchPlaces();
+            });
+        }
+        
+        // Buscar lugares
+        function searchPlaces() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            if (!query.trim()) {
+                loadPlaces();
+                return;
+            }
+            
+            const results = placesData.filter(place => 
+                place.name.toLowerCase().includes(query) ||
+                place.type.includes(query) ||
+                place.description.toLowerCase().includes(query) ||
+                place.address.toLowerCase().includes(query)
+            );
+            
+            const container = document.getElementById('places-container');
+            
+            if (results.length > 0) {
+                container.innerHTML = '';
+                
+                results.forEach(place => {
+                    const placeCard = createPlaceCard(place);
+                    container.appendChild(placeCard);
+                });
+                
+                if (results[0]) {
+                    appState.map.setView([results[0].lat, results[0].lng], 14);
+                }
+                
+                showNotification(`Encontrados ${results.length} resultados para "${query}"`);
+            } else {
+                showNotification(`Nenhum resultado encontrado para "${query}"`, 'warning');
+                loadPlaces();
+            }
+        }
+        
+        // Funções de navegação e chamada
+        function navigateToPlace(placeId) {
+            const place = placesData.find(p => p.id === placeId);
+            if (!place) return;
+            
+            const url = `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}`;
+            
+            if (confirm(`Abrir rota para ${place.name} no Google Maps?`)) {
+                window.open(url, '_blank');
+            }
+        }
+        
+        function callPlace(phone) {
+            if (confirm(`Ligar para ${phone}?`)) {
+                window.location.href = `tel:${phone}`;
+            }
+        }
+        
+        // Localizar usuário
+        function locateUser() {
+            const locations = [
+                { name: "Baixa de Maputo", coords: [-25.9689, 32.5692] },
+                { name: "Polana", coords: [-25.9730, 32.5900] },
+                { name: "Sommerschield", coords: [-25.9750, 32.5850] }
+            ];
+            
+            const randomLoc = locations[Math.floor(Math.random() * locations.length)];
+            appState.userLocation = randomLoc.coords;
+            
+            document.getElementById('current-location').textContent = randomLoc.name;
+            appState.map.setView(randomLoc.coords, 15);
+            
+            appState.map.eachLayer(layer => {
+                if (layer.options && layer.options.icon && 
+                    layer.options.icon.options && 
+                    layer.options.icon.options.className === 'user-location-marker') {
+                    layer.setLatLng(randomLoc.coords);
+                }
+            });
+            
+            showNotification(`Localização atualizada para: ${randomLoc.name}`);
+        }
+        
+        // Simular localização
+        function simulateUserLocation() {
+            setInterval(() => {
+                if (Math.random() > 0.7) {
+                    locateUser();
+                }
+            }, 30000);
+        }
+        
+        // Alternar tráfego
+        function toggleTraffic() {
+            appState.showTraffic = !appState.showTraffic;
+            
+            if (appState.showTraffic) {
+                appState.trafficLayer.addTo(appState.map);
+                showNotification('Camada de tráfego ativada');
+            } else {
+                appState.map.removeLayer(appState.trafficLayer);
+            }
+        }
+        
+        // Filtrar abertos
+        function filterOpenNow() {
+            const openPlaces = placesData.filter(place => checkIfOpen(place.closingTime));
+            
+            const container = document.getElementById('places-container');
+            
+            if (openPlaces.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--gray);">Nenhum estabelecimento aberto no momento</div>';
+                showNotification('Nenhum estabelecimento aberto encontrado', 'warning');
+                return;
+            }
+            
+            container.innerHTML = '';
+            openPlaces.forEach(place => {
+                place.open = true;
+                const placeCard = createPlaceCard(place);
+                container.appendChild(placeCard);
+            });
+            
+            showNotification(`Mostrando ${openPlaces.length} estabelecimentos abertos agora`);
+        }
+        
+        // Função de reserva/agendamento
+        function bookService(placeId, type) {
+            const place = placesData.find(p => p.id === placeId);
+            if (!place) return;
+            
+            let serviceName = '';
+            let commissionRate = 0;
+            
+            switch(type) {
+                case 'restaurant':
+                case 'fastfood':
+                    serviceName = 'Reserva de Mesa';
+                    commissionRate = 0.10;
+                    break;
+                case 'bar':
+                    serviceName = 'Reserva de Mesa no Bar';
+                    commissionRate = 0.15;
+                    break;
+                case 'party':
+                    serviceName = 'Ingresso para Festa';
+                    commissionRate = 0.15;
+                    break;
+                case 'spa':
+                    serviceName = 'Agendamento de SPA';
+                    commissionRate = 0.15;
+                    break;
+                case 'barber':
+                    serviceName = 'Agendamento de Corte';
+                    commissionRate = 0.15;
+                    break;
+                case 'carwash':
+                    serviceName = 'Agendamento de Lavagem';
+                    commissionRate = 0.10;
+                    break;
+                default:
+                    serviceName = 'Reserva';
+                    commissionRate = 0.10;
+            }
+            
+            const name = prompt(`Nome para ${serviceName.toLowerCase()}:`);
+            if (!name) return;
+            
+            const time = prompt('Horário (ex: 20:00):');
+            if (!time) return;
+            
+            // Calcular comissão
+            const baseAmount = type === 'party' ? 500 : 1000;
+            const commission = Math.round(baseAmount * commissionRate);
+            
+            alert(`✅ ${serviceName} confirmada em ${place.name}!\n\n• Nome: ${name}\n• Horário: ${time}\n• Telefone: ${place.phone}\n• Endereço: ${place.address}\n\n💰 Comissão gerada para você: ${commission} MT`);
+            
+            closeModal('placeDetailModal');
+        }
+        
+        // Funções de modal
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+        
+        // Mostrar notificação
+        function showNotification(message, type = 'success') {
+            const colors = {
+                success: { bg: 'var(--primary)', icon: 'fa-check-circle' },
+                warning: { bg: 'var(--warning)', icon: 'fa-exclamation-triangle' }
+            };
+            
+            const color = colors[type] || colors.success;
+            
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${color.bg};
+                color: white;
+                padding: 12px 18px;
+                border-radius: 10px;
+                box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+                z-index: 3000;
+                animation: slideIn 0.3s ease-out;
+                max-width: 300px;
+            `;
+            
+            notification.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <i class="fas ${color.icon}" style="color: var(--secondary);"></i>
+                    <div style="font-size: 0.9rem;">${message}</div>
+                </div>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease-out';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+        
+        // Fechar modal ao clicar fora
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = 'none';
+            }
+        };
+        
+        // Adicionar estilos de animação
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+        
+        // Adicionar funções ao window para os popups
+        window.navigateToPlace = navigateToPlace;
+        window.callPlace = callPlace;
+        
+        // Inicializar variáveis globais usadas nos popups
+        const icons = {
+            restaurant: 'fa-utensils',
+            fastfood: 'fa-hamburger',
+            hospital: 'fa-hospital',
+            pharmacy: 'fa-prescription-bottle',
+            mechanic: 'fa-tools',
+            supermarket: 'fa-shopping-cart',
+            delivery: 'fa-motorcycle',
+            bar: 'fa-beer',
+            party: 'fa-glass-cheers',
+            carwash: 'fa-car',
+            barber: 'fa-cut',
+            gas: 'fa-gas-pump',
+            spa: 'fa-spa'
+        };
+        
+        const categoryNames = {
+            restaurant: 'Restaurante',
+            fastfood: 'Fast Food',
+            hospital: 'Hospital',
+            pharmacy: 'Farmácia',
+            mechanic: 'Mecânico',
+            supermarket: 'Supermercado',
+            delivery: 'Delivery',
+            bar: 'Bar',
+            party: 'Festa/Evento',
+            carwash: 'Car Wash',
+            barber: 'Barbeiro',
+            gas: 'Posto Gasolina',
+            spa: 'SPA/Beleza'
+        };
+    </script>
+</body>
+</html>
